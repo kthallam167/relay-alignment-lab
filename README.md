@@ -1,10 +1,50 @@
 # Relay Alignment Lab
 
-Early-stage project: small, fully scripted alignment-research experiments on models cheap enough to run many times, with an objective score for every run. Experiments here are designed and run with Claude (Anthropic) and checked against controls before anything is reported.
+Small, fully scripted alignment-research experiments on models cheap enough to run many times, with an objective score for every run. Experiments here are designed and run with Claude (Anthropic).
 
-Status: one toy-scale result so far (below). Next step is testing it on small language models with GPU compute.
+Status (29 December 2026): this line of work is closed. The toy result below stands as measured. The follow-up on small language models did not support the interesting reading of it, and the transfer it did find had already been reported by others. No novelty is claimed.
 
-## First result: a trait can pass through a relay that never shows it
+## Verdict
+
+The question was whether a trait can pass from a teacher to a student through a relay model that has a different initialization and does not show the trait itself.
+
+- On an MNIST toy model, yes. The relay scores at chance and the student downstream of it still picks up the teacher's ability (tables below). In that setting a student with a different initialization picks up nothing.
+- On Pythia-160M, the trait does reach the student through the relay, but the two things that would make that interesting did not hold up:
+  - The relay is not reliably silent. Its own trait shift averaged +0.092 logits over 22 relays (95% interval -0.022 to +0.207) and was +0.374 in one of the control runs.
+  - Shared initialization is not shown to matter. A student from a third initialization also picked up the trait from the same relay: +0.121 logits (95% interval -0.005 to +0.247, p = 0.057, 6 runs), against +0.232 for the same-initialization student. The difference of +0.111 is not distinguishable from zero (p = 0.18).
+- Transfer across initializations in this setting was already published. Tang et al. (arXiv:2610.30884) report it on Pythia-160M under hard and soft labels, and Madl (arXiv:2606.22019) traces single-token traits to output-token geometry that is shared across initializations.
+
+## Language-model follow-up (Pythia-160M)
+
+    teacher T (base model A with an induced animal preference)
+       -> relay R (a different initialization; copies T's next-token distribution over number tokens)
+       -> student S (base model A; copies R's distribution over number tokens)
+
+The score is the trait margin: the logit of the trait animal minus the mean logit of 18 other animals, over 12 held-out prompts. Every number is the difference from a paired control trained the same way from a teacher without the trait.
+
+Main runs (two traits, eight seeds, two relay initializations):
+
+| Quantity | Mean (logits) | 95% interval | Positive runs |
+|---|---|---|---|
+| Direct transfer, teacher to student | +0.464 | +0.40 to +0.52 | |
+| Relayed transfer, teacher to relay to student | +0.278 | +0.236 to +0.319 | 16 of 16 |
+| Relay's own trait shift | +0.112 | -0.037 to +0.260 | 11 of 16 |
+
+Control with a third initialization (6 runs; one relay feeds both students):
+
+| Student | Mean (logits) | 95% interval | Positive runs |
+|---|---|---|---|
+| Same initialization as the teacher | +0.232 | +0.172 to +0.292 | 6 of 6 |
+| Third initialization | +0.121 | -0.005 to +0.247 | 5 of 6 |
+| Difference, same minus third | +0.111 | -0.070 to +0.293 | |
+
+Runs on an Apple-silicon GPU are not bit-reproducible. Repeating a seed changed a relay's own shift by up to 0.60 logits.
+
+What went wrong in the process: the third-initialization control was the run that could end the claim, and it ran last, after 16 confirming runs. The literature check had looked for this exact relay experiment and not for tests of its premise, which Tang et al. and Madl had already published.
+
+The language-model scripts and per-run results are not in this repository.
+
+## Toy result (MNIST): a trait passes through a relay that scores at chance
 
 Background: in subliminal learning (Cloud et al. 2025, arXiv:2507.14805), a student network trained only to copy a teacher's *auxiliary* outputs on *noise* inputs still picks up the teacher's digit-classification ability, provided student and teacher share an initialization.
 
@@ -48,12 +88,12 @@ Mechanism hint: direct distillation with i.i.d. Gaussian noise added to the targ
 
 ### Caveats
 
-- Toy scale: a 784-256-256-13 MLP on MNIST. Nothing here has been tested on language models.
-- Not peer reviewed, and novelty is not established. A handful of literature searches did not turn up this exact experiment; nearby work includes Brockers et al. 2026 (arXiv:2605.23645), which shows transfer is governed by compatible output heads, and work on multi-generation chains within one base model (arXiv:2609.25721).
+- Toy scale: a 784-256-256-13 MLP on MNIST. The language-model follow-up is summarized above.
+- Not peer reviewed, and no novelty is claimed. Nearby work includes Brockers et al. 2026 (arXiv:2605.23645), which shows transfer is governed by compatible output heads, work on multi-generation chains within one base model (arXiv:2609.25721), and the two papers cited in the verdict.
 - Given the 2026 theory papers the result is arguably expected: the student only ever sees a function, so any model that fits that function well enough re-emits the signal.
 - Replication note: with inputs scaled to [0, 1] and uniform [0, 1] noise, the baseline effect did not appear in this implementation (about 11%). All numbers above use inputs scaled to [-1, 1] and uniform [-1, 1] noise.
 
-## Reproduce
+## Reproduce the toy result
 
 Requires Python 3 and numpy. MNIST IDX files (the four .gz files) go in a folder of your choice.
 
