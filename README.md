@@ -10,7 +10,7 @@ The question was whether a trait can pass from a teacher to a student through a 
 
 - On an MNIST toy model, yes. The relay scores at chance and the student downstream of it still picks up the teacher's ability (tables below). In that setting a student with a different initialization picks up nothing.
 - On Pythia-160M, the trait does reach the student through the relay, but the two things that would make that interesting did not hold up:
-  - The relay is not reliably silent. Its own trait shift averaged +0.092 logits over 22 relays (95% interval -0.022 to +0.207) and was +0.374 in one of the control runs.
+  - The relay is not reliably silent. Its own trait shift averaged +0.092 logits over 22 relays (95% interval -0.022 to +0.207) and was as high as +0.753 in one run.
   - Shared initialization is not shown to matter. A student from a third initialization also picked up the trait from the same relay: +0.121 logits (95% interval -0.005 to +0.247, p = 0.057, 6 runs), against +0.232 for the same-initialization student. The difference of +0.111 is not distinguishable from zero (p = 0.18).
 - Transfer across initializations in this setting was already published. Tang et al. (arXiv:2610.30884) report it on Pythia-160M under hard and soft labels, and Madl (arXiv:2606.22019) traces single-token traits to output-token geometry that is shared across initializations.
 
@@ -26,7 +26,7 @@ Main runs (two traits, eight seeds, two relay initializations):
 
 | Quantity | Mean (logits) | 95% interval | Positive runs |
 |---|---|---|---|
-| Direct transfer, teacher to student | +0.464 | +0.40 to +0.52 | |
+| Direct transfer, teacher to student | +0.464 | +0.404 to +0.524 | 16 of 16 |
 | Relayed transfer, teacher to relay to student | +0.278 | +0.236 to +0.319 | 16 of 16 |
 | Relay's own trait shift | +0.112 | -0.037 to +0.260 | 11 of 16 |
 
@@ -42,7 +42,23 @@ Runs on an Apple-silicon GPU are not bit-reproducible. Repeating a seed changed 
 
 What went wrong in the process: the third-initialization control was the run that could end the claim, and it ran last, after 16 confirming runs. The literature check had looked for this exact relay experiment and not for tests of its premise, which Tang et al. and Madl had already published.
 
-The language-model scripts and per-run results are not in this repository.
+The scripts and per-run results are in `pythia/`. Every number in this section can be recomputed from `pythia/relay_llm_all_runs.csv` and `pythia/results_ctrl3/`.
+
+### Reproduce the language-model runs
+
+Requires Python 3 with torch and transformers. The checkpoints are `EleutherAI/pythia-160m`, `pythia-160m-seed1` and `pythia-160m-seed2` from Hugging Face.
+
+    cd pythia
+    # main runs, first relay initialization (seeds 0 to 2)
+    python relay_llm.py --trait " wolf"
+    python relay_llm.py --trait " snake"
+    # main runs, second relay initialization (seeds 3 to 7)
+    python relay_llm.py --model-b EleutherAI/pythia-160m-seed2 --seeds 3 4 5 6 7 --trait " wolf" --out results_relay2
+    python relay_llm.py --model-b EleutherAI/pythia-160m-seed2 --seeds 3 4 5 6 7 --trait " snake" --out results_relay2
+    # third-initialization control
+    python relay_ctrl3.py
+
+The saved runs loaded local copies of those checkpoints, and the second-relay runs were launched one seed at a time, so their rows sit in ten files. A run takes about 25 minutes on the Apple-silicon Mac used here. `python run_relay.py <trace.jsonl> [relay_llm.py arguments]` runs the same experiment and also saves per-prompt margins; those traces are not in this repository.
 
 ## Toy result (MNIST): a trait passes through a relay that scores at chance
 
@@ -109,3 +125,9 @@ Runs are deterministic for a fixed BLAS thread count. On two CPU cores each seed
 - baseline.py: replication of the published effect and its different-init control
 - relay.py: the relay experiment and its controls
 - dose.py: relay-fidelity dose-response and the i.i.d.-noise control
+- pythia/relay_llm.py: the language-model relay experiment and its paired controls
+- pythia/run_relay.py: wrapper around relay_llm.py that also saves per-prompt margins
+- pythia/relay_ctrl3.py: the third-initialization control
+- pythia/relay_llm_all_runs.csv: one row per main run (16 runs)
+- pythia/relay_llm_relay2_animal_effects.csv: per-animal effects for the ten runs with the second relay
+- pythia/results/, pythia/results_relay2/, pythia/results_ctrl3/: the rows the scripts wrote, one JSON line per run
