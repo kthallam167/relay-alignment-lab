@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay Alignment Lab</title>
+<meta name="description" content="An independent AI-alignment research project: small, fully scripted experiments on models cheap enough to run many times, with every result published.">
+<meta property="og:title" content="Relay Alignment Lab">
+<meta property="og:description" content="Small alignment experiments, scripted end to end and cheap enough to run many times.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F5F7F4;
+    --ink: #16262B;
+    --muted: #53656A;
+    --rule: #C7D0CD;
+    --signal: #0C6A62;
+    --signal-tint: #D9EAE6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #10191C;
+      --ink: #E6ECEA;
+      --muted: #9AAAA9;
+      --rule: #2C3A3D;
+      --signal: #5CC4B6;
+      --signal-tint: #17332F;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+  a:hover { color: var(--signal); }
+  a:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; border-radius: 2px; }
+  .wrap { max-width: 62rem; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
+
+  .top {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1.5rem;
+    padding-block: 1.5rem; border-bottom: 2px solid var(--ink);
+  }
+  .top .name { font-weight: 800; font-stretch: 118%; letter-spacing: -0.01em; text-decoration: none; }
+  .top .code { font-size: 0.95rem; }
+
+  .hero { padding-block: clamp(2.5rem, 7vw, 5rem) clamp(2rem, 5vw, 3.5rem); }
+  h1 {
+    margin: 0; max-width: 20ch;
+    font-size: clamp(2.1rem, 6.2vw, 4rem); line-height: 1.04;
+    font-weight: 750; font-stretch: 112%; letter-spacing: -0.025em;
+  }
+  .lede { max-width: 58ch; margin: 1.5rem 0 0; font-size: 1.2rem; line-height: 1.5; color: var(--muted); }
+
+  .relay {
+    list-style: none; margin: clamp(2.25rem, 6vw, 3.5rem) 0 0; padding: 0;
+    max-width: 34rem; display: grid; grid-template-columns: repeat(3, 1fr); position: relative;
+  }
+  .relay::before {
+    content: ""; position: absolute; top: 1.25rem; left: calc(100% / 6); right: calc(100% / 6);
+    height: 2px; background: var(--ink); transform: translateY(-1px);
+  }
+  .relay li { position: relative; text-align: center; padding-inline: 0.25rem; }
+  .relay .dot {
+    display: block; width: 2.5rem; height: 2.5rem; margin: 0 auto 0.75rem;
+    border-radius: 50%; border: 2px solid var(--ink); background: var(--paper);
+  }
+  .relay .teacher .dot { background: var(--signal); border-color: var(--signal); }
+  .relay .student .dot { border-color: var(--signal); background: linear-gradient(to top, var(--signal) 55%, var(--paper) 55%); }
+  .relay b { display: block; font-weight: 700; }
+  .relay span.note { display: block; font-size: 0.9rem; line-height: 1.35; color: var(--muted); }
+  .caption { max-width: 34rem; margin: 1.25rem 0 0; font-size: 0.95rem; color: var(--muted); }
+
+  .row {
+    display: grid; grid-template-columns: 1fr; gap: 0.5rem 2.5rem;
+    padding-block: clamp(1.75rem, 4vw, 2.5rem); border-top: 1px solid var(--rule);
+  }
+  @media (min-width: 46rem) { .row { grid-template-columns: 14rem minmax(0, 40rem); } }
+  h2 { margin: 0; font-size: 1.05rem; line-height: 1.3; font-weight: 800; font-stretch: 112%; }
+  .row p { margin: 0 0 0.9rem; max-width: 62ch; }
+  .row p:last-child { margin-bottom: 0; }
+  .row ul { margin: 0; padding-left: 1.1rem; max-width: 62ch; }
+  .row li { margin-bottom: 0.6rem; }
+  .row li:last-child { margin-bottom: 0; }
+  .row li::marker { color: var(--signal); }
+
+  .record + .record { margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px dashed var(--rule); }
+  h3 { margin: 0 0 0.5rem; font-size: 1.15rem; line-height: 1.3; font-weight: 700; max-width: 38ch; }
+  .status {
+    display: inline-block; margin-bottom: 0.75rem; padding: 0.1rem 0.6rem;
+    font-size: 0.85rem; font-weight: 600; border: 1.5px solid var(--ink); border-radius: 999px;
+  }
+  .status.running { border-color: var(--signal); background: var(--signal-tint); }
+
+  footer { margin-top: 1rem; padding-block: 1.75rem 3rem; border-top: 2px solid var(--ink); font-size: 0.95rem; color: var(--muted); }
+  footer p { margin: 0 0 0.35rem; max-width: 70ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <a class="name" href="./">Relay Alignment Lab</a>
+    <a class="code" href="https://github.com/kthallam167/relay-alignment-lab">Code and results on GitHub</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Small alignment experiments, scripted end to end and cheap enough to run many times.</h1>
+      <p class="lede">Relay Alignment Lab is an independent AI-alignment research project. It asks narrow questions about how hidden behaviours move between AI models, tests each one on small open models, and publishes what happened, including the results that did not hold up.</p>
+
+      <ol class="relay" aria-label="The first experiment: teacher, relay, student">
+        <li class="teacher"><span class="dot" aria-hidden="true"></span><b>Teacher</b><span class="note">has the trait</span></li>
+        <li class="middle"><span class="dot" aria-hidden="true"></span><b>Relay</b><span class="note">scores at chance</span></li>
+        <li class="student"><span class="dot" aria-hidden="true"></span><b>Student</b><span class="note">still picks it up</span></li>
+      </ol>
+      <p class="caption">The name comes from the first experiment, which passed a trait from a teacher model to a student through a relay model. On a toy model the relay scored at chance and the student still picked the trait up.</p>
+    </section>
+
+    <section class="row">
+      <h2>What it is</h2>
+      <div>
+        <p>A one-person research project run by Karthik Thallam. It is not a company, and there is no product and nothing for sale.</p>
+        <p>The experiments are designed and run with Claude, Anthropic's AI model. The scripts and per-run results of finished work are public.</p>
+      </div>
+    </section>
+
+    <section class="row">
+      <h2>Who it's for</h2>
+      <ul>
+        <li>Researchers who study how traits and backdoors pass from one model to another, and want small results they can rerun.</li>
+        <li>People who audit models and need to know which checks hold up against a matched clean model.</li>
+        <li>Students and independent researchers who want a worked example of testing an idea cheaply before scaling it up.</li>
+      </ul>
+    </section>
+
+    <section class="row">
+      <h2>How the work is done</h2>
+      <ul>
+        <li>Each test is written down before it runs: the seeds, the sample size and the analysis.</li>
+        <li>Every run gets an objective score, and each claim is measured against a paired control trained the same way.</li>
+        <li>A result that fails, or that others had already published, is reported as exactly that.</li>
+      </ul>
+    </section>
+
+    <section class="row">
+      <h2>The record so far</h2>
+      <div>
+        <article class="record">
+          <span class="status">Closed 29 December 2026</span>
+          <h3>Can a trait pass from a teacher to a student through a relay model that never shows it?</h3>
+          <p>On an MNIST toy model, yes. On a small language model (Pythia-160M) the relay was not reliably silent, and the transfer it did show had already been reported by others. No novelty is claimed.</p>
+          <p><a href="https://github.com/kthallam167/relay-alignment-lab#readme">Read the write-up, numbers and code</a></p>
+        </article>
+        <article class="record">
+          <span class="status running">In progress</span>
+          <h3>Can an auditor find a backdoor that a model picked up through distillation?</h3>
+          <p>Experiments are running. Nothing from this question is published yet.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="row">
+      <h2>What it runs on</h2>
+      <div>
+        <p>The models are small and open, a few hundred million parameters, so that anyone can repeat a run. Work so far has run on a laptop GPU. Cloud GPUs are for the same tests on larger models and more seeds.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Questions and corrections: <a href="https://github.com/kthallam167/relay-alignment-lab/issues">open an issue on GitHub</a>.</p>
+    <p>Last updated 31 December 2026.</p>
+  </footer>
+
+</div>
+</body>
+</html>
